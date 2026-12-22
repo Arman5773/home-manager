@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2nd Home Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f7f6;--card:#fff;--ink:#14302c;--line:#d5e2df;--main:#0b6e5f;--plus:#137a3c;--minus:#c0342b}
+.dark{--bg:#0f1c1a;--card:#172926;--ink:#e4f0ed;--line:#2c443f;--main:#3fbfa7;--plus:#5fd48a;--minus:#ff8178}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Hind Siliguri',sans-serif;padding-bottom:70px}
+header,main{max-width:900px;margin:auto;padding:10px 14px}header{display:flex;gap:6px;align-items:center;flex-wrap:wrap}h1{font-size:19px;margin:0 auto 0 0}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0}
+button{cursor:pointer}.go{background:var(--main);color:var(--bg);border:0;font-weight:700}
+form{display:grid;gap:8px;margin-bottom:16px}
+.scroll{overflow-x:auto;background:var(--card);border-radius:10px;margin:10px 0}table{border-collapse:collapse;width:100%;white-space:nowrap}
+td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+.plus{color:var(--plus)}.minus{color:var(--minus)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:var(--line)}.stats div{background:var(--card);padding:10px}.stats b{display:block;font-size:20px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line)}nav button{flex:1;border:0;border-radius:0;padding:14px}nav .on{color:var(--main);font-weight:700}
+footer{text-align:center;opacity:.6;padding:16px}
+</style></head><body><header id="h"></header><main id="m"></main><nav id="n"></nav>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const CFG={apiKey:"AIzaSyAOtTKvJoti6_IhhIljSgSgvqPkGLH--g4",authDomain:"nd-home-manager.firebaseapp.com",projectId:"nd-home-manager",appId:"1:399623003376:web:3cedd771249a762d37f635"};
+const BN={'Make admin':'অ্যাডমিন করুন','Remove admin':'অ্যাডমিন বাতিল',Carried:'আগের ব্যালেন্স','This month is locked':'এই মাস লক করা',Unlock:'আনলক',Lock:'লক','Carry forward':'আগের ব্যালেন্স আনুন','Start fresh':'নতুন করে শুরু','Balances carried forward':'আগের ব্যালেন্স যোগ হয়েছে','Started fresh':'নতুন করে শুরু হয়েছে',Change:'পরিবর্তন',Dashboard:'ড্যাশবোর্ড',Meals:'মিল',Money:'হিসাব',Members:'সদস্য',Member:'সদস্য',Deposit:'জমা',Market:'বাজার',Extra:'অন্যান্য খরচ',Full:'ফুল',Half:'হাফ',None:'নেই','Total meals':'মোট মিল','Meal cost':'মিল খরচ',Balance:'ব্যালেন্স','Meal rate':'মিল রেট','Total balance':'মোট অবশিষ্ট','In debt':'বকেয়া সদস্য',Breakfast:'সকাল',Lunch:'দুপুর',Dinner:'রাত','All full':'সবাই ফুল',Save:'সেভ',Delete:'মুছুন',Edit:'এডিট',Amount:'টাকা',Note:'বিবরণ',Name:'নাম',Phone:'ফোন',Email:'ইমেইল',Password:'পাসওয়ার্ড',Joined:'যোগদান','Sign in':'লগইন','Sign out':'লগআউট','Reset password':'পাসওয়ার্ড রিসেট',Deactivate:'নিষ্ক্রিয়',Activate:'সক্রিয়','Add member':'সদস্য যোগ','Are you sure?':'আপনি কি নিশ্চিত?','Split between':'যাদের মধ্যে ভাগ',Search:'খুঁজুন','No records yet':'কোনো রেকর্ড নেই',Gas:'গ্যাস',Electricity:'বিদ্যুৎ',Water:'পানি','Wi-Fi':'ওয়াই-ফাই',Cleaning:'পরিষ্কার',Other:'অন্যান্য',Cash:'নগদ',Bank:'ব্যাংক',Vegetables:'সবজি','Fish/Meat':'মাছ/মাংস',Groceries:'মুদি','Add meals to calculate the rate':'রেট হিসাবের জন্য মিল যোগ করুন'};
+let lang='en',dark=false,tab='Dashboard',month=new Date().toLocaleDateString('en-CA').slice(0,7),day=new Date().toLocaleDateString('en-CA'),meal='Lunch',type='deposit',edit=null,q='',dirty=false;
+try{lang=localStorage.lang||'en';dark=localStorage.dark==='1'}catch(e){}
+const t=s=>lang=='bn'&&BN[s]||s,$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const tk=p=>(p<0?'−':'')+'৳'+(Math.abs(p)/100).toLocaleString(lang=='bn'?'bn-BD':'en-IN',{minimumFractionDigits:2});
+firebase.initializeApp(CFG);const auth=firebase.auth(),db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+let me,users={},tx=[],meals=[],subs=[],msubs=[],meta=null;
+const now=()=>new Date().toLocaleDateString('en-CA').slice(0,7),locked=()=>month<now()&&!meta?.unlocked,can=()=>admin()&&!locked(),mref=(m=month)=>db.doc('months/'+m);
+const admin=()=>me?.role=='admin',col=(c,m=month)=>db.collection(`months/${m}/${c}`);
+const fail=e=>alert(e.message),docs=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+auth.onAuthStateChanged(u=>{[...subs,...msubs].forEach(f=>f());me=null;users={};if(!u)return render(true);
+ subs=[db.collection('users').onSnapshot(s=>{docs(s).forEach(x=>users[x.id]=x);me=users[u.uid];if(!me?.active){alert('No active member profile');return auth.signOut()}render()},fail)];watch()});
+function watch(){msubs.forEach(f=>f());tx=[];meals=[];meta=null;msubs=[mref().onSnapshot(s=>{meta=s.data()||{};render()},fail),col('tx').onSnapshot(s=>{tx=docs(s);render()},fail),col('meals').onSnapshot(s=>{meals=docs(s);render()},fail)]}
+// Splits integer paisa by weight; parts always add up exactly to the total
+function split(total,w){const sum=Object.values(w).reduce((a,b)=>a+b,0),out={};if(!sum)return out;let left=total;const r=Object.keys(w).sort().map(k=>{const x=total*w[k]/sum;out[k]=Math.floor(x);left-=out[k];return[k,x-out[k]]}).sort((a,b)=>b[1]-a[1]);for(let i=0;i<left;i++)out[r[i][0]]++;return out}
+function calc(T=tx,M=meals,C=meta?.carry||{},mon=month){const r={};const get=id=>r[id]??={id,carry:0,dep:0,full:0,half:0,total:0,cost:0,extra:0};
+ Object.values(users).filter(u=>u.active&&u.joined.slice(0,7)<=mon).forEach(u=>get(u.id));for(const i in C)get(i).carry=C[i];let market=0,extra=0;
+ M.forEach(x=>{if(!x.v)return;const m=get(x.uid);x.v==1?m.full++:m.half++;m.total+=x.v});
+ T.forEach(x=>{if(x.type=='deposit')get(x.uid).dep+=x.amt;else if(x.type=='market')market+=x.amt;else{extra+=x.amt;const p=split(x.amt,Object.fromEntries(x.split.map(i=>[i,1])));for(const i in p)get(i).extra+=p[i]}});
+ const c=split(market,Object.fromEntries(Object.values(r).filter(m=>m.total).map(m=>[m.id,m.total*2])));
+ const rows=Object.values(r).map(m=>({...m,cost:c[m.id]||0,bal:m.carry+m.dep-(c[m.id]||0)-m.extra}));
+ const total=rows.reduce((a,m)=>a+m.total,0);return{rows,carry:rows.reduce((a,m)=>a+m.carry,0),market,extra,total,dep:rows.reduce((a,m)=>a+m.dep,0),rate:total?market/total:0}}
+const nm=id=>esc(users[id]?.name||'?');
+const table=(head,rows)=>rows.length?`<div class="scroll"><table><tr>${head.map(h=>`<th>${t(h)}`).join('')}</tr>${rows.map(r=>`<tr><td>${r.join('<td>')}</tr>`).join('')}</table></div>`:`<p>${t('No records yet')}</p>`;
+const opts=(list,sel,label=t)=>list.map(v=>`<option value="${v}" ${v==sel?'selected':''}>${label(v)}</option>`).join('');
+const inp=(n,l,type='text',v='',x='required')=>`<input name="${n}" type="${type}" placeholder="${t(l)}" aria-label="${t(l)}" value="${esc(v)}" ${x}>`;
+function render(force){if(dirty&&!force)return;dirty=false;document.body.className=dark?'dark':'';
+ $('#h').innerHTML=`<h1>2nd Home Manager</h1>${me?`<input type="month" value="${month}" onchange="month=this.value||month;edit=null;watch();render(true)">`:''}<button onclick="pref('lang')">${lang=='en'?'বাংলা':'English'}</button><button onclick="pref('dark')">${dark?'☀️':'🌙'}</button>${me?`<button onclick="auth.signOut()">${t('Sign out')}</button>`:''}`;
+ $('#n').innerHTML=me?['Dashboard','Meals','Money','Members'].map(x=>`<button class="${x==tab?'on':''}" onclick="tab='${x}';edit=null;render(true)">${t(x)}</button>`).join(''):'';
+ $('#m').innerHTML=(me?banner()+views[tab]():`<form onsubmit="login(event)">${inp('email','Email','email')}${inp('pw','Password','password')}<button class="go">${t('Sign in')}</button><button type="button" onclick="reset()">${t('Reset password')}</button></form>`)+'<footer>Developed by Mohammad Arman</footer>'}
+const views={
+Dashboard(){const c=calc(),cl=v=>`<b class="${v<0?'minus':'plus'}">${tk(v)}</b>`;
+ return `<div class="stats">${[['Members',c.rows.length],['Deposit',tk(c.dep)],['Market',tk(c.market)],['Extra',tk(c.extra)],['Total meals',c.total],['Meal rate',tk(c.rate)],['Total balance',tk(c.carry+c.dep-c.market-c.extra)],['In debt',c.rows.filter(m=>m.bal<0).length]].map(([k,v])=>`<div>${t(k)}<b>${v}</b></div>`).join('')}</div>${c.market&&!c.total?`<p class="minus">${t('Add meals to calculate the rate')}</p>`:''}${table(['Member','Carried','Deposit','Full','Half','Total meals','Meal cost','Extra','Balance'],c.rows.map(m=>[nm(m.id),tk(m.carry),tk(m.dep),m.full,m.half,m.total,tk(m.cost),tk(m.extra),cl(m.bal)]))}<button onclick="csv()">CSV / Excel</button> <button onclick="print()">PDF</button>`},
+Meals(){const v=id=>meals.find(x=>x.id==`${day}_${meal}_${id}`)?.v||0,ids=Object.values(users).filter(u=>u.joined<=day&&(u.active||v(u.id))).map(u=>u.id);
+ const by={};meals.forEach(x=>by[x.date]=(by[x.date]||0)+x.v);
+ return `<input type="date" value="${day}" onchange="setDay(this.value)"> <select onchange="meal=this.value;render(true)">${opts(['Breakfast','Lunch','Dinner'],meal)}</select>${table(['Member',meal],ids.map(id=>[nm(id),`<select class="mv" data-id="${id}" onchange="dirty=true" ${can()?'':'disabled'}>${opts([1,.5,0],v(id),x=>t(x==1?'Full':x?'Half':'None'))}</select>`]))}${can()?`<button onclick="document.querySelectorAll('.mv').forEach(s=>s.value=1);dirty=true">${t('All full')}</button> <button class="go" onclick="saveMeals()">${t('Save')}</button>`:''}${table(['Meals','Total meals'],Object.keys(by).sort().reverse().map(d=>[d,by[d]]))}`},
+Money(){const e=tx.find(x=>x.id==edit)||{},ids=Object.values(users).filter(u=>u.active).map(u=>u.id);
+ const list=tx.filter(x=>x.type==type&&(admin()||type!='deposit'||x.uid==me.id)&&`${x.date} ${users[x.uid]?.name} ${x.cat} ${x.note}`.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date));
+ const cats={deposit:['Cash','bKash','Nagad','Bank'],market:['Groceries','Vegetables','Fish/Meat','Other'],extra:['Gas','Electricity','Water','Wi-Fi','Cleaning','Other']}[type];
+ return `<p>${['deposit','market','extra'].map(k=>`<button class="${k==type?'go':''}" onclick="type='${k}';edit=null;render(true)">${t(k[0].toUpperCase()+k.slice(1))}</button>`).join(' ')}</p>${can()?`<form oninput="dirty=true" onsubmit="saveTx(event)">${inp('date','Date','date',e.date||day)}${inp('amt','Amount','number',e.amt?e.amt/100:'','required min="0.01" step="0.01"')}${type!='extra'?`<select name="uid">${opts(ids,e.uid,nm)}</select>`:`<fieldset><legend>${t('Split between')}</legend>${ids.map(i=>`<label><input type="checkbox" name="split" value="${i}" ${!e.split||e.split.includes(i)?'checked':''}>${nm(i)}</label> `).join('')}</fieldset>`}<select name="cat">${opts(cats,e.cat)}</select>${inp('note','Note','text',e.note,'')}<button class="go">${t('Save')}</button></form>`:''}<input placeholder="${t('Search')}" value="${esc(q)}" onchange="q=this.value;render(true)">${table(['Date','Member','Amount','Note',''],list.map(x=>[x.date,x.uid?nm(x.uid):x.split.map(nm).join(', '),tk(x.amt),esc(t(x.cat)+' '+x.note),can()?`<button onclick="edit='${x.id}';render(true)">${t('Edit')}</button> <button onclick="del('${x.id}')">${t('Delete')}</button>`:'']))}`},
+Members(){const e=users[edit]||{};
+ return `${admin()?`<form oninput="dirty=true" onsubmit="saveUser(event)">${inp('name','Name','text',e.name)}${inp('phone','Phone','tel',e.phone,'')}${edit?'':inp('email','Email','email')+inp('pw','Password','password','','required minlength="6"')}${inp('joined','Joined','date',e.joined||day)}<button class="go">${t(edit?'Save':'Add member')}</button></form>`:''}${table(['Name','Phone','Joined',''],Object.values(users).map(u=>[nm(u.id)+(u.role=='admin'?' ★':'')+(u.active?'':' ⏸'),esc(u.phone),u.joined,admin()?`<button onclick="edit='${u.id}';render(true)">${t('Edit')}</button> ${u.id!=me.id?`<button onclick="toggle('${u.id}')">${t(u.active?'Deactivate':'Activate')}</button> <button onclick="setRole('${u.id}')">${t(u.role=='admin'?'Remove admin':'Make admin')}</button>`:''}`:'']))}`}};
+function pref(k){k=='lang'?lang=lang=='en'?'bn':'en':dark=!dark;try{localStorage.lang=lang;localStorage.dark=dark?'1':''}catch(e){}render(true)}
+function login(e){e.preventDefault();const f=e.target;auth.signInWithEmailAndPassword(f.email.value,f.pw.value).catch(fail)}
+function reset(){const m=$('[name=email]').value;m?auth.sendPasswordResetEmail(m).then(()=>alert('✓ Email sent'),fail):$('[name=email]').focus()}
+function setDay(d){if(!d)return;day=d;if(d.slice(0,7)!=month){month=d.slice(0,7);watch()}render(true)}
+// Writes are not awaited: offline they queue locally and sync later
+function saveMeals(){const b=db.batch();document.querySelectorAll('.mv').forEach(s=>b.set(col('meals',day.slice(0,7)).doc(`${day}_${meal}_${s.dataset.id}`),{date:day,meal,uid:s.dataset.id,v:+s.value}));b.commit().catch(fail);render(true)}
+function saveTx(e){e.preventDefault();const f=new FormData(e.target),d=Object.fromEntries(f),m=d.date.slice(0,7);d.type=type;d.amt=Math.round(d.amt*100);
+ if(type=='extra'){d.split=f.getAll('split');if(!d.split.length)return alert(t('Split between'))}
+ const b=db.batch(),ref=edit?col('tx',m).doc(edit):col('tx',m).doc();if(edit&&m!=month)b.delete(col('tx').doc(edit));b.set(ref,d);b.commit().catch(fail);edit=null;render(true)}
+function del(id){if(confirm(t('Are you sure?')))col('tx').doc(id).delete().catch(fail)}
+async function saveUser(e){e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),btn=e.submitter;btn.disabled=true;
+ try{if(edit)db.doc('users/'+edit).update(d).catch(fail);else{const a2=(firebase.apps.find(a=>a.name=='x')||firebase.initializeApp(CFG,'x')).auth();const{user}=await a2.createUserWithEmailAndPassword(d.email,d.pw);delete d.pw;await db.doc('users/'+user.uid).set({...d,role:'member',active:true});await a2.signOut()}edit=null;render(true)}catch(x){fail(x);btn.disabled=false}}
+function toggle(id){if(confirm(t('Are you sure?')))db.doc('users/'+id).update({active:!users[id].active}).catch(fail)}
+function setRole(id){if(confirm(t('Are you sure?')))db.doc('users/'+id).update({role:users[id].role=='admin'?'member':'admin'}).catch(fail)}
+function csv(){const rows=[['Member','Carried','Deposit','Full','Half','Meals','Meal cost','Extra','Balance'],...calc().rows.map(m=>[users[m.id]?.name,m.carry/100,m.dep/100,m.full,m.half,m.total,m.cost/100,m.extra/100,m.bal/100])];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c=>`"${String(c).replace(/^[=+@]/,"'$&").replace(/"/g,'""')}"`).join()).join('\n')],{type:'text/csv'}));a.download=month+'.csv';a.click()}
+const prev=()=>{const[y,m]=month.split('-').map(Number);return m==1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`};
+function banner(){if(tab=='Members'||!meta)return'';const b=(f,l)=>admin()?` <button onclick="${f}">${t(l)}</button>`:'';
+ if(locked())return`<p>🔒 ${t('This month is locked')}${b('setLock(true)','Unlock')}</p>`;
+ let h=month<now()?`<p>🔓 ${month}${b('setLock(false)','Lock')}</p>`:'';
+ if(tab=='Dashboard'&&month<=now())h+=meta.carry?`<p>${t(Object.keys(meta.carry).length?'Balances carried forward':'Started fresh')}${b('resetCarry()','Change')}</p>`:admin()?`<p>${prev()} → ${month}${b('carryForward()','Carry forward')}${b('saveCarry({})','Start fresh')}</p>`:'';
+ return h}
+function setLock(v){mref().set({unlocked:v},{merge:true}).catch(fail)}
+function saveCarry(carry,m=month){mref(m).set({carry},{mergeFields:['carry']}).catch(fail)}
+function resetCarry(){if(confirm(t('Are you sure?')))mref().update({carry:firebase.firestore.FieldValue.delete()}).catch(fail)}
+// Reads from the server only, so a partial offline cache can never set opening balances
+async function carryForward(){const m=month,p=prev(),o={source:'server'};
+ try{const[d,a,b]=await Promise.all([mref(p).get(o),col('tx',p).get(o),col('meals',p).get(o)]),c=calc(docs(a),docs(b),d.data()?.carry||{},p);
+ if(c.market&&!c.total)return alert(p+': '+t('Add meals to calculate the rate'));
+ if(confirm(t('Are you sure?')))saveCarry(Object.fromEntries(c.rows.filter(r=>r.bal).map(r=>[r.id,r.bal])),m)}catch(e){fail(e)}}
+render();
+</script></body></html>
